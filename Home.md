@@ -21,7 +21,7 @@ The system is under development; cost, energy and carbon-related benefits will b
 
 ## Documents
 
-- 📚 [Literature Review and Related Work](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Literature-Review)
+- [Literature Review and Related Work](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Literature-Review)
 
 ## Team Members
 
