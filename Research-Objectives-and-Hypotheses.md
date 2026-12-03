@@ -25,54 +25,54 @@ To find out whether choosing **when** a deadline-bound LLM batch job runs and **
 
 ## 4\. Hypotheses
 
-The GPU setting is a locked GPU clock (`nvidia-smi -lgc`), because the laptop GPU does not support a power limit (see the Measurement Data page). "Full speed" means the unlocked default.
+The GPU setting is a locked GPU clock (`nvidia-smi -lgc`), because the laptop GPU does not support a power limit (see [Measurement Data](Measurement-Data)). "Full speed" means the unlocked default.
 
 ### A. Energy behaviour (RQ1)
 
 |ID|Hypothesis|How it is tested|
 |-|-|-|
 |H1|For every task there is a locked clock that saves **at least 10% wall energy** with **less than 10% slowdown** compared with full speed.|Clock sweep per task; criterion from Zhao et al. [\[6\]](Literature-Review), applied to wall energy instead of GPU energy|
-|H2|The lowest clock is **not** the lowest-energy setting: wall energy is U-shaped over the clock, because the rest of the computer keeps drawing power while the job runs longer.|Compare wall energy at 900 MHz with the best clock|
+|H2|The lowest clock is **not** the lowest-energy setting: wall energy is U-shaped over the clock, because the rest of the computer keeps drawing power while the job runs longer.|Wall energy at every clock: the minimum is at an intermediate clock and energy rises towards both ends|
 |H3|Output-heavy (decode-heavy) tasks slow down less at lower clocks than input-heavy (prefill-heavy) tasks.|Slowdown at the same clock: synthetic data vs classification and summarization|
-|H4|GPU telemetry (NVML) overstates the saving seen at the wall.|GPU-side vs wall-side saving for every run|
+|H4|The saving measured on the GPU alone (NVML) is larger than the saving at the wall, so GPU-side measurement alone overstates the benefit for the whole computer.|GPU-side vs wall-side saving for every run|
 
 ### B. Prediction (RQ2)
 
 |ID|Hypothesis|How it is tested|
 |-|-|-|
-|H5a|Given the true token counts, duration per GPU setting follows `t = a·N_in + b·N_out + c·N_req` within 5% on held-out jobs; energy follows from duration and measured power.|Fit on per-request logs of the sweeps, test on held-out requests and jobs|
-|H5b|With `N_out` estimated before the run (from the measured output length per task type), the duration error stays within 15%.|Same test, using estimated instead of true output tokens|
+|H5a|Given the true token counts, duration per GPU setting follows `t = a·N_in + b·N_out + c·N_req` with a mean absolute percentage error ≤ 5% on held-out jobs; energy is predicted as duration × the mean power of that setting in the profile.|Fit on per-request logs of the sweeps, test on held-out requests and jobs|
+|H5b|With `N_out` estimated before the run (from the measured output length per task type), the mean absolute percentage error of the duration stays ≤ 15%.|Same test, using estimated instead of true output tokens|
 
-The number of output tokens is not known before a job runs, and it is the most expensive part of the job, so H5b is the realistic case. `max_tokens` gives an upper bound that can be used to guarantee deadlines, but it overestimates the duration.
+The number of output tokens is not known before a job runs, and it is the most expensive part of the job, so H5b is the realistic case. `max_tokens` caps the number of output tokens, which gives a conservative duration estimate for deadline planning, but it overestimates the typical duration.
 
 ### C. Scheduling (RQ3)
 
 |ID|Hypothesis|How it is tested|
 |-|-|-|
-|H6|Choosing start time and GPU setting together saves at least 5 percentage points more than the better of the two single-lever variants, measured against "run immediately at full speed", for the combined cost (energy cost + carbon price × carbon), at every evaluated slack.|Historical simulation: joint scheduler vs time-only and clock-only variants|
-|H7|Savings grow with deadline slack.|Same simulation at several slacks (e.g. 6, 12, 24 h)|
+|H6|Choosing start time and GPU setting together saves at least 5 percentage points more than the better of the two single-lever variants, measured against "run immediately at full speed", for the combined cost (energy cost + carbon price × carbon), at every evaluated slack and carbon price. Slacks, carbon prices and the evaluation period are fixed before the evaluation.|Historical simulation: joint scheduler vs time-only and clock-only variants|
+|H7|The median saving does not decrease as the deadline slack increases.|Same simulation at several slacks (e.g. 6, 12, 24 h)|
 |H8|Scheduling with information available at decision time (planned carbon intensity, published prices) keeps at least 90% of the saving of a perfect-foresight schedule.|Gap between the forecast-based schedule and the hindsight-optimal schedule|
 
 **Baselines:** run immediately at full speed; fixed night start at full speed; time-only (best start, full speed); clock-only (start immediately, best clock); perfect foresight (upper bound).
 
-**Carbon** of a job is its wall energy × the carbon intensity of the hours it runs in. Cost and carbon are combined with a carbon price, and results are reported over a range of carbon prices.
+**Carbon** of a job is its wall energy × the carbon intensity of the hours it runs in. **Cost** is its wall energy × the day-ahead price (PTF) of those hours. Cost and carbon are combined with a carbon price, and results are reported over a range of carbon prices.
 
-## 5\. Current Status (as of 2026-11-29)
+## 5\. Current Status (as of 2026-12-03)
 
 |ID|Status|Evidence so far|
 |-|-|-|
-|H1|preliminary support|synthetic: −19.4% energy, +5% duration at 1500 MHz. Classification is borderline: −10.0%, +5% at 2100 MHz, within measurement error of the 10% threshold. Summarization re-run pending|
-|H2|preliminary support|classification at 900 MHz uses 4.7% *more* energy than full speed; synthetic saves 6.2% at 900 MHz vs 20.1% at 1200 MHz|
-|H3|preliminary support|slowdown at 1200 MHz: synthetic +11%, classification +37%|
+|H1|partly supported (2 of 3 tasks)|summarization: −23.0% energy, +7% duration at 1500 MHz; synthetic: −19.4%, +5% at 1500 MHz. Classification just misses: the only clock with < 10% slowdown is 2100 MHz, which saves 9.996%|
+|H2|preliminary support|in all three tasks the minimum is at 1200–1500 MHz and energy rises towards 900 MHz and full speed; classification at 900 MHz uses 4.7% *more* than full speed|
+|H3|preliminary support|slowdown at 1200 MHz: synthetic data (77% of tokens are output) +11%, summarization (18%) +16%, classification (2%) +37%; same order from 900 to 1800 MHz. At 2100 MHz summarization and synthetic data are both within about 1% of full speed, so their order is not resolved|
 |H4|preliminary support|GPU-side saving larger than wall saving in every sweep|
 |H5a, H5b|open|not yet tested on LLM jobs. On matrix-multiplication jobs of known size (second laptop), a formula fitted to measurements was within 0.2–0.6%, an LLM's own estimate 17–76% off|
 |H6–H7|open|scheduler in development|
-|H8|preliminary support for the carbon signal|running at the hour that KGÜP plans as cleanest emits 0.5% more carbon than the truly cleanest hour (median over 365 days, 2025-10 to 2026-09; mean 1.6%). This covers a single hour and carbon only, not whole schedules|
+|H8|open|supporting evidence for the carbon signal only: running at the hour that KGÜP plans as cleanest emits 0.5% more carbon than the truly cleanest hour (median over 365 days, 2025-10 to 2026-09; mean 1.6%). This covers a single hour and carbon only, not whole schedules|
 
 "Preliminary" means one computer, one model and three repeats per setting.
 
 ## 6\. Scope
 
 * Delay-tolerant LLM batch jobs (classification, summarization, synthetic data) on one local GPU; no online serving.
-* Türkiye's day-ahead price (PTF) and average, production-based carbon intensity; no marginal emissions.
+* Türkiye's day-ahead price (PTF) and average, production-based carbon intensity; no marginal emissions. PTF is a wholesale price; retail tariffs are not modelled.
 * Energy and carbon at the wall of one computer; no data-centre cooling or embodied emissions.
