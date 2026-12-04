@@ -8,15 +8,16 @@ The table is produced by the pipeline in `src/data_pipeline/` and stored as `dat
 
 ## 2\. Source
 
-All data comes from the **EPİAŞ Transparency Platform**, downloaded with the `eptr2` Python client. Three calls are used:
+All data comes from the **EPİAŞ Transparency Platform**, downloaded with the `eptr2` Python client. Four calls are used:
 
 |Call|Content|Used for|
 |-|-|-|
 |`ptf`|Day-ahead market clearing price (PTF), in TL/MWh and EUR/MWh|`ptf_try`, `ptf_eur`|
 |`rt-gen`|Real-time licensed generation per source (lignite, natural gas, wind, …), plus `total` and `importExport`|Licensed generation and emissions|
 |`ren-ul-gen`|Unlicensed renewable generation (mostly solar); the pipeline uses its total column (`toplam`)|Unlicensed generation|
+|`kgup-v1`|Day-ahead generation plan (KGÜP), first version, published the day before; per source, includes unlicensed solar|`ci_planned`|
 
-**Period:** 2021-01 to 2026-09 (`START` and `END` in `config.py`). Data is requested one month at a time, with a 1 s delay between requests and a 60 s wait when the API rate limit (HTTP 429) is reached. Each raw file is stamped with its fetch time (`fetched_at`).
+**Period:** 2021-01 to 2026-10 (`START` and `END` in `config.py`). Data is requested one month at a time, with a 1 s delay between requests and a 60 s wait when the API rate limit (HTTP 429) is reached. Each raw file is stamped with its fetch time (`fetched_at`).
 
 ## 3\. Output File
 
@@ -31,6 +32,7 @@ All data comes from the **EPİAŞ Transparency Platform**, downloaded with the `
 |`gen_unlicensed_mwh`|MWh|Unlicensed generation from `ren-ul-gen`|
 |`ci`|kgCO₂/kWh|Carbon intensity including unlicensed generation. **Primary signal.**|
 |`ci_licensed_only`|kgCO₂/kWh|Same without unlicensed generation (comparison only)|
+|`ci_planned`|kgCO₂/kWh|Planned carbon intensity from KGÜP (`kgup-v1`); NaN before 2023-01-01|
 |`unlicensed_available`|bool|Whether unlicensed data exists for that hour|
 
 ## 4\. Carbon Intensity Method
@@ -46,6 +48,8 @@ ci = Σ (generation_i × EF_i) / (gen_licensed_mwh + gen_unlicensed_mwh)
 * **Numerator:** licensed sources weighted by their emission factor. Unlicensed generation is counted as zero-emission.
 * Direct (operational) CO₂ only; no life-cycle emissions. `ci` is an average, not a marginal, intensity.
 * `ci_licensed_only` uses the same numerator with licensed generation alone in the denominator.
+
+**Planned carbon intensity (`ci_planned`):** computed with the same formula and emission factors from the first version of the day-ahead generation plan (`kgup-v1`), published the day before. Only sources present in both `kgup-v1` and `rt-gen` are used: `kgup-v1` "diger" and the `rt-gen`-only sources `asphaltiteCoal`, `lng` and `wasteheat` are excluded (~0.5% of generation). KGÜP already includes unlicensed solar, so no separate unlicensed term is added. `kgup-v1` is all zeros before 2023, so `ci_planned` is available from 2023-01-01.
 
 The pipeline checks that every `rt-gen` source column has an emission factor and vice versa.
 
@@ -69,14 +73,16 @@ The pipeline checks that every `rt-gen` source column has an emission factor and
 * **Revisions:** `rt-gen` values may be revised shortly after publication. When the dataset is updated, values in the previously covered range should be checked for changes.
 * **Geothermal factor:** we use 0.58 tCO₂/MWh, a measured value for Turkish plants; Ulutaş and Kurt \[18] use 0, so our `ci` is slightly higher than theirs for the same hours.
 * **Single-year emission factors:** the 2023 factors \[17] (latest published) are applied to all years; ETKB factors vary by only a few percent between years, and since the same factor applies to every hour of a day, the hourly ranking used by the scheduler is unaffected (only absolute and year-to-year `ci` values shift slightly).
+* **Planned carbon intensity:** `ci_planned` is only available from 2023-01-01. In the evaluation (`notebooks/planned_ci_eda.ipynb`, 2025-10 to 2026-09) the plan is slightly cleaner than actual on 96% of days, and it is weakest in April–June.
 
 ## 6\. Data Quality
 
-Values below are from the build report for the 2021-01 to 2026-09 release.
+Values below are from the build report for the 2021-01 to 2026-10 release (`data-2026-10`, 51,120 hours). The rebuild did not change any values in the previously covered range.
 
 |Check|Result|
 |-|-|
 |`ci` coverage|100% of hours (target > 95%)|
+|`ci_planned` coverage|65.7% of hours (from 2023-01-01)|
 |Max \|`total` − Σ sources − `importExport`\||23.17 MWh, consistent with the mismatch reported by Ulutaş and Kurt \[18]|
 |Duplicate timestamps|None (asserted for every raw file)|
 |Timezone|Europe/Istanbul|
@@ -94,7 +100,7 @@ The date range is set by `START` and `END` in `src/data_pipeline/config.py`. `bu
 
 ## 8\. Versioning
 
-The file name is always `hourly.parquet`; versions are tracked with git tags of the form `data-YYYY-MM`, where `YYYY-MM` is the last month of data (current release: `data-2026-09`). To publish a new release:
+The file name is always `hourly.parquet`; versions are tracked with git tags of the form `data-YYYY-MM`, where `YYYY-MM` is the last month of data (current release: `data-2026-10`). To publish a new release:
 
 1. Move `END` forward in `config.py`, then run `fetch_data.py` and `build_dataset.py`.
 2. Check the report and confirm that values in the old range did not change.

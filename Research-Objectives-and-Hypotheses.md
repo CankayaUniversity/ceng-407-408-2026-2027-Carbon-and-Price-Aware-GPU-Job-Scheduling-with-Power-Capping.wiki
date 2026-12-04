@@ -16,7 +16,7 @@ To find out whether choosing **when** a deadline-bound LLM batch job runs and **
 
 |ID|Objective|Success criterion|Term|
 |-|-|-|-|
-|O1|Build an hourly table of day-ahead price, actual grid carbon intensity and planned carbon intensity (from KGÜP, `ci_planned`) for Türkiye|2021-01 to 2026-09, carbon intensity for > 95% of hours|407|
+|O1|Build an hourly table of day-ahead price, actual grid carbon intensity and planned carbon intensity (from KGÜP, `ci_planned`) for Türkiye|2021-01 to 2026-10, carbon intensity for > 95% of hours|407|
 |O2|Measure duration and wall energy of three LLM tasks at six GPU settings|3 repeats per setting, control run within ±5%, identical outputs at every setting|407|
 |O3|Build a model that predicts a job's duration and energy from its token counts and GPU setting|error ≤ 5% with true token counts, ≤ 15% with output tokens estimated before the run (held-out jobs)|407–408|
 |O4|Develop a scheduler that chooses start time and GPU setting for each job under hard deadlines|no missed deadline in any evaluated scenario|408|

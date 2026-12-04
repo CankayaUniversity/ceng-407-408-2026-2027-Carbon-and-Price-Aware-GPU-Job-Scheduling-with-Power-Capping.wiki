@@ -6,7 +6,7 @@ CO₂RE uses three datasets. Together they answer the two questions the schedule
 
 |Dataset|Source|Size|Used for|Details|
 |-|-|-|-|-|
-|Grid data|EPİAŞ Transparency Platform (day-ahead price, real-time and unlicensed generation)|hourly, 2021-01 to 2026-09 (50,376 hours)|price and carbon intensity of every hour|[Dataset](Dataset)|
+|Grid data|EPİAŞ Transparency Platform (day-ahead price, real-time and unlicensed generation)|hourly, 2021-01 to 2026-10 (51,120 hours)|price and carbon intensity of every hour|[Dataset](Dataset)|
 |Task data|CFPB Consumer Complaint Database, narratives archive (U.S.)|21,640 narratives → 772 rows in 6 task files|the LLM jobs that are scheduled|`test/shelly-plug-test/README.md` (wiki page pending)|
 |Measurement data|own measurements: smart plug at the wall and NVML on the GPU, once per second|5 jobs × 5–6 GPU settings × 3 runs|duration and energy of a job at each GPU setting (`job_profile.csv`)|[Measurement Data](Measurement-Data)|
 
@@ -22,9 +22,9 @@ CO₂RE uses three datasets. Together they answer the two questions the schedule
 4. Carbon intensity per hour = Σ (generation × emission factor) / total generation, with official ETKB emission factors.
 5. Missing values are kept as empty (NaN), not filled. Hours whose unlicensed generation is not yet published have no `ci`.
 6. Checks: no duplicate timestamps, every source has an emission factor, `ci` coverage (100% of hours), mismatch between `total` and the summed sources (max 23.17 MWh).
-7. Releases are tagged (`data-2026-09`).
+7. Releases are tagged (`data-2026-10`).
 
-A planned carbon intensity from the day-ahead generation plan (KGÜP, `ci_planned`) has been evaluated and is being added.
+A planned carbon intensity from the day-ahead generation plan (KGÜP, `ci_planned`) was added, available from 2023-01-01.
 
 ### Task data
 
@@ -69,6 +69,6 @@ The complaints are about U.S. financial products. They are used as a realistic s
 
 |Dataset|Version identifier|
 |-|-|
-|Grid data|git tag `data-2026-09`|
+|Grid data|git tag `data-2026-10`|
 |Task data|`data/tasks/manifest.json` (SHA-256 of every file)|
 |Measurement data|plan files in `data/raw/sweeps/` (`<task>_plan.csv`) and `results/job_profile.csv`|
