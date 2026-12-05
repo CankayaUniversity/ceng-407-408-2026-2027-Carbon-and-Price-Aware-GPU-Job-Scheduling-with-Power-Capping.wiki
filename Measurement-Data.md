@@ -59,7 +59,7 @@ The experiments therefore vary the **GPU clock**, not a watt limit. "Power cappi
 |Above idle (Wh)|wall energy − idle power × duration|
 |Equal window (Wh)|wall energy + idle power × (longest mean duration − duration): compares settings over the same time span|
 
-"Idle power" is the median idle power of the sweep in `results/<task>_summary.csv`, but the fixed baseline of 26.9 W in `job_profile.csv`, so the two `above_idle` values differ slightly. A single run that is longer than the longest mean duration gets a small negative correction in the equal-window value.
+"Idle power" is the idle power of the computer with the GPU clock unlocked, estimated per sweep from the `idle1` phase: the rest of the system is the median of wall minus GPU power over all runs (the clock lock changes only the GPU), and the GPU part is the median of the unlocked runs. It is stored as `idle_w` in `results/<task>_summary.csv` and `job_profile.csv`. The `idle2` phase is not used: right after a job it is about 4.5 W higher (fans, warm GPU). A single run that is longer than the longest mean duration gets a small negative correction in the equal-window value.
 
 A run is rejected if the log has a gap longer than 5 s. This checks the log rows, not the plug readings: when the plug misses a reading, the last value is held (see Limitations).
 
@@ -75,7 +75,7 @@ A run is rejected if the log has a gap longer than 5 s. This checks the log rows
 
 The first summarization sweep (`summarize_plan.csv`, 28 Nov 2026) is not used: the screen was dimmed during it (see Limitations). Its raw files stay in `data/raw/sweeps/`.
 
-Idle baseline: 26.9 W (median of three 10-minute blocks, 29 Oct 2026).
+Idle power per sweep (`idle_w`): matrix 25.8 W, llama-bench 24.6 W, classification 26.3 W, summarization 23.0 W, synthetic data 21.2 W. A first idle baseline of 26.9 W (three 10-minute blocks, 29 Oct 2026) is no longer used, because idle power changes from day to day.
 
 ## 7\. Results
 
@@ -103,7 +103,7 @@ Per-clock values with standard deviations are in `results/<task>_summary.csv`; G
 * **Clock lock raises idle power:** in the idle phase before each LLM task run, the locked GPU drew 3.7–7.1 W (median 4.7 W), the unlocked GPU 1.5–2.3 W. A scheduler should apply the lock only while a job runs.
 * **Room and screen:** idle power changes with room temperature (fans) and screen brightness. In the first summarization sweep the screen was dimmed during the sweep, which lowered the rest of the system by about 5 W; the whole sweep was repeated in one session.
 * **Cool-down:** in a warm room the wait until 50 °C can take hours; sweeps are best run in the morning or at night.
-* **Idle power varies between runs:** within the summarization sweep the wall idle power before a run ranged from 19 to 28 W. Wall energy of the load phase does not depend on it; above-idle values do.
+* **Idle power varies between runs:** within the summarization sweep the wall idle power before a run ranged from 19 to 28 W. Wall energy of the load phase does not depend on it; above-idle values do, which is why each sweep uses its own idle power.
 * **Plug readings:** the plug occasionally misses readings over Wi-Fi and the last value is held. In 5 of the 54 LLM task runs it missed more than 5 s in a row (longest 33 s). These runs are kept: GPU power stayed steady during the gaps and their energy is within the spread of the other repeats.
 * GPU-side (NVML) savings are always larger than wall savings, because the rest of the computer keeps drawing power while the job runs longer.
 
