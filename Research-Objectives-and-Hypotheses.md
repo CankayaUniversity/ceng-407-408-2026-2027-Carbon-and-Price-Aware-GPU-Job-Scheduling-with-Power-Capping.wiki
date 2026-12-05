@@ -57,17 +57,18 @@ The number of output tokens is not known before a job runs, and it is the most e
 
 **Carbon** of a job is its wall energy × the carbon intensity of the hours it runs in. **Cost** is its wall energy × the day-ahead price (PTF) of those hours. Cost and carbon are combined with a carbon price, and results are reported over a range of carbon prices.
 
-## 5\. Current Status (as of 2026-12-03)
+## 5\. Current Status (as of 2026-12-04)
 
 |ID|Status|Evidence so far|
 |-|-|-|
 |H1|partly supported (2 of 3 tasks)|summarization: −23.0% energy, +7% duration at 1500 MHz; synthetic: −19.4%, +5% at 1500 MHz. Classification just misses: the only clock with < 10% slowdown is 2100 MHz, which saves 9.996%|
-|H2|preliminary support|in all three tasks the minimum is at 1200–1500 MHz and energy rises towards 900 MHz and full speed; classification at 900 MHz uses 4.7% *more* than full speed|
+|H2|preliminary support|in all three tasks the minimum is at 1200–1500 MHz and energy rises towards 900 MHz and full speed; classification at 900 MHz uses 4.7% *more* than full speed. The U-shape also holds for energy above idle (computer on anyway), where 900 MHz saves less than 1200–1500 MHz in every task|
 |H3|preliminary support|slowdown at 1200 MHz: synthetic data (77% of tokens are output) +11%, summarization (18%) +16%, classification (2%) +37%; same order from 900 to 1800 MHz. At 2100 MHz summarization and synthetic data are both within about 1% of full speed, so their order is not resolved|
 |H4|preliminary support|GPU-side saving larger than wall saving in every sweep|
 |H5a, H5b|open|not yet tested on LLM jobs. On matrix-multiplication jobs of known size (second laptop), a formula fitted to measurements was within 0.2–0.6%, an LLM's own estimate 17–76% off|
-|H6–H7|open|scheduler in development|
-|H8|open|supporting evidence for the carbon signal only: running at the hour that KGÜP plans as cleanest emits 0.5% more carbon than the truly cleanest hour (median over 365 days, 2025-10 to 2026-09; mean 1.6%). This covers a single hour and carbon only, not whole schedules|
+|H6|mixed|historical simulation, summarization ×10, one year, energy above idle, KGÜP plan: with the cost objective the joint choice saves 61.9% of the cost vs 45.6% for time only (+16 points); with the carbon objective it saves 30.7% of the carbon vs 30.5% for clock only (+0.2 points, below the 5-point threshold). In the 18:00–08:00 window the GPU setting gives almost all of the carbon saving|
+|H7|open|simulation at several slacks still to be run|
+|H8|preliminary support|historical simulation (summarization ×10, carbon objective, one year): with the KGÜP plan, assumed published by 23:00, the joint choice saves 30.7% of the carbon vs 31.2% for perfect foresight, i.e. 98.4% of the oracle's saving. Earlier evidence: the hour that KGÜP plans as cleanest emits only 0.5% more carbon than the truly cleanest hour (median over 365 days)|
 
 "Preliminary" means one computer, one model and three repeats per setting.
 
