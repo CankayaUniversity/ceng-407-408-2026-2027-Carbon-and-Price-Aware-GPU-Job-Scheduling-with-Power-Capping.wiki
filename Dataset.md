@@ -46,10 +46,12 @@ ci = Σ (generation_i × EF_i) / (gen_licensed_mwh + gen_unlicensed_mwh)
 * **Production-based:** only domestic generation is counted; imports and exports are excluded. The carbon intensity of imported electricity is not available in EPİAŞ data, net cross-border flows are small relative to generation, and this matches the ETKB generation factor \[17] and Ulutaş and Kurt \[18]. `ren-ul-gen` has no import/export component, so it is entirely domestic.
 * **Denominator:** licensed generation is built by summing the `rt-gen` source columns, not taken from the `total` column; unlicensed generation from `ren-ul-gen` is added to it.
 * **Numerator:** licensed sources weighted by their emission factor. Unlicensed generation is counted as zero-emission.
-* Direct (operational) CO₂ only; no life-cycle emissions. `ci` is an average, not a marginal, intensity.
+* Direct (operational) CO₂ only; no life-cycle emissions. `ci` is an average, not a marginal, intensity. Shifting a job to an hour with low average `ci` lowers the emissions attributed to the job; the change in total grid emissions can differ.
 * `ci_licensed_only` uses the same numerator with licensed generation alone in the denominator.
 
 **Planned carbon intensity (`ci_planned`):** computed with the same formula and emission factors from the first version of the day-ahead generation plan (`kgup-v1`), published the day before. Only sources present in both `kgup-v1` and `rt-gen` are used: `kgup-v1` "diger" and the `rt-gen`-only sources `asphaltiteCoal`, `lng` and `wasteheat` are excluded (~0.5% of generation). KGÜP already includes unlicensed solar, so no separate unlicensed term is added. `kgup-v1` is all zeros before 2023, so `ci_planned` is available from 2023-01-01.
+
+**Availability and use:** in checks in December 2026, the next day's `kgup-v1` was already complete at 20:15 and at 17:58 on the day before. The simulation conservatively assumes it is available from 23:00. Decisions use only information known at decision time (PTF for the next day is final around 14:00, KGÜP the evening before); results are scored with actual `ci` and PTF.
 
 The pipeline checks that every `rt-gen` source column has an emission factor and vice versa.
 
@@ -60,19 +62,20 @@ The pipeline checks that every `rt-gen` source column has an emission factor and
 |Hard coal (`blackCoal`)|1.045|T.C. ETKB (2025) \[17]|
 |Imported coal (`importCoal`)|0.800|T.C. ETKB (2025) \[17]|
 |Natural gas (`naturalGas`)|0.400|T.C. ETKB (2025) \[17]|
-|LNG (`lng`)|0.400|T.C. ETKB (2025) \[17]|
+|LNG (`lng`)|0.400|not in the ETKB list; assumed equal to natural gas|
 |Fuel oil (`fueloil`)|1.240|T.C. ETKB (2025) \[17]|
-|Naphtha (`naphta`)|1.240|T.C. ETKB (2025) \[17]|
+|Naphtha (`naphta`)|1.240|not in the ETKB list; assumed equal to fuel oil|
 |Geothermal (`geothermal`)|0.580|Akın, Orucu and Fridriksson (2020)|
 |Dammed hydro, river, wind, solar, biomass, waste heat|0.0|Direct-emissions convention|
 
 ## 5\. Assumptions and Limitations
 
-* **Unlicensed generation lag:** `ren-ul-gen` is published about 1.5–2 months late, so `END` must be at least ~2 months in the past. `ci` is NaN for hours where `ren-ul-gen` is not yet published (see `unlicensed_available`). `ci_licensed_only` is provided for comparison only. How to handle the most recent months is an open decision for the forecasting step.
+* **Unlicensed generation lag:** `ren-ul-gen` is published about 1.5–2 months late, so `END` must be at least ~2 months in the past. `ci` is NaN for hours where `ren-ul-gen` is not yet published (see `unlicensed_available`). `ci_licensed_only` is provided for comparison only. Because of this lag, the scheduler decides with `ci_planned` and results are scored with the actual `ci`.
 * **Unlicensed generation is a lower bound:** it is reported on a YEKDEM settlement basis (grid injection), so the denominator may be underestimated and `ci` slightly overstated.
 * **Revisions:** `rt-gen` values may be revised shortly after publication. When the dataset is updated, values in the previously covered range should be checked for changes.
 * **Geothermal factor:** we use 0.58 tCO₂/MWh, a measured value for Turkish plants; Ulutaş and Kurt \[18] use 0, so our `ci` is slightly higher than theirs for the same hours.
 * **Single-year emission factors:** the 2023 factors \[17] (latest published) are applied to all years; ETKB factors vary by only a few percent between years, and since the same factor applies to every hour of a day, the hourly ranking used by the scheduler is unaffected (only absolute and year-to-year `ci` values shift slightly).
+* **Price is wholesale:** PTF is the day-ahead market price. Organisations on flat or time-of-use tariffs pay differently, so cost savings apply to PTF-indexed contracts; see [Research Objectives and Hypotheses](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Research-Objectives-and-Hypotheses).
 * **Planned carbon intensity:** `ci_planned` is only available from 2023-01-01. In the evaluation (`notebooks/planned_ci_eda.ipynb`, 2025-10 to 2026-09) the plan is slightly cleaner than actual on 96% of days, and it is weakest in April–June.
 
 ## 6\. Data Quality
