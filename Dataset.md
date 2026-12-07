@@ -75,7 +75,7 @@ The pipeline checks that every `rt-gen` source column has an emission factor and
 * **Revisions:** `rt-gen` values may be revised shortly after publication. When the dataset is updated, values in the previously covered range should be checked for changes.
 * **Geothermal factor:** we use 0.58 tCO₂/MWh, a measured value for Turkish plants; Ulutaş and Kurt \[18] use 0, so our `ci` is slightly higher than theirs for the same hours.
 * **Single-year emission factors:** the 2023 factors \[17] (latest published) are applied to all years; ETKB factors vary by only a few percent between years, and since the same factor applies to every hour of a day, the hourly ranking used by the scheduler is unaffected (only absolute and year-to-year `ci` values shift slightly).
-* **Price is wholesale:** PTF is the day-ahead market price. Organisations on flat or time-of-use tariffs pay differently, so cost savings apply to PTF-indexed contracts; see [Research Objectives and Hypotheses](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Research-Objectives-and-Hypotheses).
+* **Price is wholesale:** PTF is the day-ahead market price. In Türkiye, non-residential consumers using more than 15,000 kWh per year cannot use the regulated national tariff; they buy through bilateral contracts or the last-resort tariff, which is (PTF + YEKDEM) × 1.0938 (EPDK, 2025). Our cost results cover only the energy part of the bill. Under a fixed-price contract, shifting a job does not lower the bill; see [Research Objectives and Hypotheses](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Research-Objectives-and-Hypotheses).
 * **Planned carbon intensity:** `ci_planned` is only available from 2023-01-01. In the evaluation (`notebooks/planned_ci_eda.ipynb`, 2025-10 to 2026-09) the plan is slightly cleaner than actual on 96% of days, and it is weakest in April–June.
 
 ## 6\. Data Quality
@@ -121,3 +121,4 @@ Citation numbers follow the [Literature Review and Related Work](https://github.
 Not in the Literature Review:
 
 * M. Akın, T. Orucu, and T. Fridriksson, "Characterizing the Declining CO2 Emissions from Turkish Geothermal Power Plants," Stanford Geothermal Workshop, 2020.
+* EPDK, "Board Decision No. 13908 of 30 October 2025 on the last-resort supply tariff (consumption limits and KBK for 2026)," Resmî Gazete, 31 October 2025. https://www.epdk.gov.tr/Detay/Icerik/3-15589/son-kaynak-tedarik-tarifesi
