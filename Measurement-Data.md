@@ -120,5 +120,5 @@ To run a new sweep, see `test/shelly-plug-test/README.md` (requires the plug, an
 ## Related
 
 * `data/tasks/`: the complaint files used as LLM jobs (the choice of tasks is under review).
-* [Dataset](Dataset): hourly price and carbon intensity used by the scheduler.
+* [Grid Data](Grid-Data): hourly price and carbon intensity used by the scheduler.
 * `test/llm-estimation-test/`: an independent repeat of the method on a second laptop (RTX 3060).

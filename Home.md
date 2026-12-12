@@ -1,14 +1,14 @@
 # CO₂RE
 
-**Carbon- and Price-Aware GPU Job Scheduling with Power Capping**
+**Carbon and Price-Aware GPU Job Scheduling with Power Capping**
 
 **Çankaya University · Computer Engineering · CENG 407–408 · 2026–2027**
 
 ## Project Description
 
-CO₂RE is a capstone project that investigates how delay-tolerant GPU jobs can be scheduled using electricity price and estimated carbon-intensity data from Türkiye's electricity grid. The proposed system will select a suitable **start time** and **GPU power limit** for each job while meeting its deadline.
+CO₂RE is a capstone project that investigates how delay-tolerant GPU jobs can be scheduled using electricity price and estimated carbon-intensity data from Türkiye's electricity grid. The proposed system will select a suitable start time and GPU power limit for each job while meeting its deadline.
 
-The project will use day-ahead electricity prices and generation-mix data from the **EPİAŞ Transparency Platform**. Initial experiments will focus on locally executed batch language-model tasks, such as text classification and summarization. GPU telemetry and smart-plug measurements will be used to evaluate the energy consumed by the system.
+The project will use day-ahead electricity prices and generation-mix data from the EPİAŞ Transparency Platform. Initial experiments will focus on locally executed batch language-model tasks, such as text classification and summarization. GPU telemetry and smart-plug measurements will be used to evaluate the energy consumed by the system.
 
 ## Project Objectives
 
@@ -24,7 +24,7 @@ The system is under development; cost, energy and carbon-related benefits will b
 1. [Literature Review and Related Work](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Literature-Review)
 2. [Research Objectives and Hypotheses](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Research-Objectives-and-Hypotheses)
 3. [Dataset Description and Preprocessing](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Dataset-Description-and-Preprocessing)
-   - [Grid Data](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Dataset)
+   - [Grid Data](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Grid-Data)
    - [Measurement Data](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Measurement-Data)
    - [Task Data](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Task-Data)
 
