@@ -37,6 +37,8 @@ The jobs are language model (LLM) batch tasks, for example processing a day's cu
 | H3 | RQ2 | The duration of a job can be predicted before it runs, even though its output length is not known yet. |
 | H4 | RQ3 | Choosing the start time and the GPU setting together saves more than choosing only one of them. |
 | H5 | RQ3 | Information available in advance keeps most of the saving that perfect knowledge of the future would give. |
+| H6 | RQ1 | The lowest GPU clock does not use the least energy, because the job takes longer and the rest of the computer keeps using power. |
+| H7 | RQ1 | Measuring only the GPU makes the saving look larger than it is for the whole computer. |
 
 The exact success criterion of each objective and hypothesis is on the [Methodology](Methodology) page. A hypothesis that is not supported is still a result; it does not mean that the project failed.
 
