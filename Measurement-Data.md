@@ -1,4 +1,47 @@
-# CO₂RE – Measurement Data
+<html><head></head><body><h1>CO₂RE – Measurement Data</h1>
+<h2>1. Overview</h2>
+<p>The measurement data records how much energy a GPU job uses at different GPU clock settings. Every run logs the wall power of the whole computer (smart plug) and the GPU's own power (NVML) once per second, so each result can be recomputed from the raw logs.</p>
+<p>All data and scripts are in <code>test/shelly-plug-test/</code>: raw logs in <code>data/raw/</code>, derived tables and plots in <code>results/</code>. <code>results/job_profile.csv</code> is the input of the scheduler.</p>
+<h2>2. Setup</h2>
+
+Item | Value
+-- | --
+Computer | one laptop, Windows; device id pc-1 in all files
+GPU | NVIDIA GeForce RTX 4060 Laptop GPU, 8 GB
+Wall meter | Shelly Plug M Gen3, read once per second over its local HTTP API (Switch.GetStatus)
+GPU telemetry | NVML (nvidia-ml-py), once per second
+GPU setting | clock lock with nvidia-smi -lgc <MHz>,<MHz>; -pl (power limit) is not supported on this laptop GPU
+Language model | Qwen3.5-9B Q4_K_M (GGUF), llama.cpp b11960, all layers on the GPU
+
+
+<ul>
+<li>Every task uses the least wall energy at 1200–1500 MHz; 900 MHz uses more than 1200 MHz.</li>
+<li>From 900 to 1800 MHz, tasks with a larger share of input tokens slow down more. Output tokens are 2% of all tokens in classification, 18% in summarization and 77% in synthetic data. At 2100 MHz summarization and synthetic data are both within about 1% of full speed, so their order is not resolved.</li>
+<li>At every clock the outputs were identical to the full-speed reference.</li>
+</ul>
+<p>Per-clock values with standard deviations are in <code>results/&lt;task&gt;_summary.csv</code>; GPU-side values are in the same files.</p>
+<h2>8. Assumptions and Limitations</h2>
+<ul>
+<li>One computer, one model, Windows; three runs per setting.</li>
+<li><strong>Clock lock raises idle power:</strong> in the idle phase before each LLM task run, the locked GPU drew 3.7–7.1 W (median 4.7 W), the unlocked GPU 1.5–2.3 W. A scheduler should apply the lock only while a job runs.</li>
+<li><strong>Room and screen:</strong> idle power changes with room temperature (fans) and screen brightness. In the first summarization sweep the screen was dimmed during the sweep, which lowered the rest of the system by about 5 W; the whole sweep was repeated in one session.</li>
+<li><strong>Cool-down:</strong> in a warm room the wait until 50 °C can take hours; sweeps are best run in the morning or at night.</li>
+<li><strong>Idle power varies between runs:</strong> within the summarization sweep the wall idle power before a run ranged from 19 to 28 W. Wall energy of the load phase does not depend on it; above-idle values do, which is why each sweep uses its own idle power.</li>
+<li><strong>Plug readings:</strong> the plug occasionally misses readings over Wi-Fi and the last value is held. In 5 of the 54 LLM task runs it missed more than 5 s in a row (longest 33 s). These runs are kept: GPU power stayed steady during the gaps and their energy is within the spread of the other repeats.</li>
+<li>GPU-side (NVML) savings are always larger than wall savings, because the rest of the computer keeps drawing power while the job runs longer.</li>
+<li><strong>GPU energy is power × time:</strong> a first comparison with NVML's energy counter (<code>pc-1</code>, matrix job, one run per setting) showed power × time 4% below the counter at full speed and 16% below at 900 MHz, so the GPU-side savings in the results are too large. Wall energy, the main result, does not use NVML. The counter is logged in every run since December 2026; the check will be repeated with LLM runs.</li>
+</ul>
+<h2>9. How to Reproduce</h2>
+<p>From <code>test/shelly-plug-test/</code>, recompute a sweep from the raw logs:</p>
+<pre><code class="language-bash">python scripts/analyze_sweep.py --folder data/raw/sweeps --plan classify_plan.csv --prefix classify --out-dir results
+</code></pre>
+<p>To run a new sweep, see <code>test/shelly-plug-test/README.md</code> (requires the plug, an administrator shell for the clock lock and a running llama-server).</p>
+<h2>Related</h2>
+<ul>
+<li><a href="https://claude.ai/chat/Task-Data">Task Data</a>: the complaint files used as LLM jobs.</li>
+<li><a href="https://claude.ai/chat/Grid-Data">Grid Data</a>: hourly price and carbon intensity used by the scheduler.</li>
+<li><code>test/llm-estimation-test/</code>: an independent repeat of the method on a second laptop (RTX 3060).</li>
+</ul></body></html># CO₂RE – Measurement Data
 
 ## 1\. Overview
 
@@ -19,28 +62,33 @@ All data and scripts are in `test/shelly-plug-test/`: raw logs in `data/raw/`, d
 
 The experiments therefore vary the **GPU clock**, not a watt limit. "Power capping" in the project title is the goal; on the laptop the clock lock is used instead. A lower clock lowers the GPU's power, but it does not set a limit in watts.
 
-**Battery:** a laptop battery could store or release energy unseen by the plug. During the plug validation tests the battery state was logged every second and stayed `Idle`. The sweep scripts do not log the battery.
+**Battery:** a laptop battery could store or release energy unseen by the plug. During the plug validation tests the battery state was logged every second and stayed `Idle`. Since December 2026 `measure_run.py` logs the battery state every second (Windows) and keeps Windows awake during a run; `sweep.py` repeats a run if the battery was charging or discharging during it. Earlier sweeps did not log the battery.
+
+**NVML at idle:** reading the GPU with NVML once per second does not raise idle power on `pc-1`: three 5-minute idle blocks without, with and again without NVML gave wall medians of 24.1, 24.9 and 25.1 W (9 Dec 2026, `data/raw/idle/`). On the second laptop it did (`test/llm-estimation-test`).
 
 ## 3\. Measurement Protocol
+
+The full protocol, with rejection rules and a checklist for use during a sweep, is in `test/shelly-plug-test/MEASUREMENT_PROTOCOL.md`. In short:
 
 * **One run:** cool down until the GPU is below 50 °C → 30 s idle → load (the job) → 30 s idle. The phases are logged as `cool`, `idle1`, `init`, `load`, `idle2`.
 * **Same work in every run:** a fixed number of matrix multiplications, or one complete LLM task file.
 * **Sweep:** every clock is run 3 times, in a shuffled order (seed 42), so warm-up and room temperature do not pile up on one setting.
 * **Control run:** before each sweep a fixed matrix job (1,990 multiplications, full speed) is run and compared with its reference energy (4.74 Wh, limit ±5%). The sweep starts only if it passes.
 * **Warm-up run:** with an LLM job, one extra run is done before the sweep and not used. With llama-server the model is already loaded; the warm-up brings the GPU and the server to a steady state.
-* **Conditions:** browser closed, screen brightness fixed, the computer is not touched during a sweep.
+* **Conditions:** on mains power with the battery not charging, browser closed, screen brightness fixed, screen-off and sleep set to Never, the computer is not touched during a sweep.
 
 ## 4\. Files
 
 |File|Content|
 |-|-|
-|`data/raw/sweeps/run_<run_id>.csv`|one row per second: `ts_utc`, `device`, `label`, `phase`, `wall_w`, `wall_energy_wh`, `gpu_power_w`, `gpu_util_pct`, `gpu_temp_c`, `gpu_clock_mhz`, `work_done`|
+|`data/raw/sweeps/run_<run_id>.csv`|one row per second: `ts_utc`, `device`, `label`, `phase`, `wall_w`, `wall_energy_wh`, `gpu_power_w`, `gpu_util_pct`, `gpu_temp_c`, `gpu_clock_mhz`, `work_done`; since December 2026 also `batt_status`, `batt_charge_mw`, `batt_discharge_mw` and `gpu_energy_mj` (NVML energy counter)|
 |`data/raw/sweeps/runs.csv`|one row per run, including trials, warm-ups and control runs|
 |`data/raw/sweeps/<task>_plan.csv`|the shuffled order of a sweep: `order`, `label`, `clock`, `repeat`, `status`, `run_id`|
 |`data/raw/sweeps/control_history.csv`|control run results: energy, reference, deviation, passed|
 |`data/raw/sweeps/command_<run_id>.log`|console output of the LLM job of that run|
 |`data/raw/idle/`|idle baseline log and summary|
 |`data/raw/plug_validation/`|first plug tests, with battery state|
+|`data/raw/requests/`|token counts and timings of every request in the LLM task sweeps (`llm_requests.csv`, one row per request; `llm_request_runs.csv`, one row per run); numbers only, no prompts or answers|
 |`results/<task>_summary.csv`|mean ± sd per clock and the difference to full speed|
 |`results/<task>_runs.csv`|values of every valid run|
 |`results/<task>_output_check.csv`|output hash of every LLM run and whether it equals the full-speed reference|
@@ -106,6 +154,7 @@ Per-clock values with standard deviations are in `results/<task>_summary.csv`; G
 * **Idle power varies between runs:** within the summarization sweep the wall idle power before a run ranged from 19 to 28 W. Wall energy of the load phase does not depend on it; above-idle values do, which is why each sweep uses its own idle power.
 * **Plug readings:** the plug occasionally misses readings over Wi-Fi and the last value is held. In 5 of the 54 LLM task runs it missed more than 5 s in a row (longest 33 s). These runs are kept: GPU power stayed steady during the gaps and their energy is within the spread of the other repeats.
 * GPU-side (NVML) savings are always larger than wall savings, because the rest of the computer keeps drawing power while the job runs longer.
+* **GPU energy is power × time:** a first comparison with NVML's energy counter (`pc-1`, matrix job, one run per setting) showed power × time 4% below the counter at full speed and 16% below at 900 MHz, so the GPU-side savings in the results are too large. Wall energy, the main result, does not use NVML. The counter is logged in every run since December 2026; the check will be repeated with LLM runs.
 
 ## 9\. How to Reproduce
 
@@ -119,6 +168,6 @@ To run a new sweep, see `test/shelly-plug-test/README.md` (requires the plug, an
 
 ## Related
 
-* `data/tasks/`: the complaint files used as LLM jobs (the choice of tasks is under review).
-* [Grid Data](Grid-Data): hourly price and carbon intensity used by the scheduler.
+* [[Task Data](https://claude.ai/chat/Task-Data)](Task-Data): the complaint files used as LLM jobs.
+* [[Grid Data](https://claude.ai/chat/Grid-Data)](Grid-Data): hourly price and carbon intensity used by the scheduler.
 * `test/llm-estimation-test/`: an independent repeat of the method on a second laptop (RTX 3060).
