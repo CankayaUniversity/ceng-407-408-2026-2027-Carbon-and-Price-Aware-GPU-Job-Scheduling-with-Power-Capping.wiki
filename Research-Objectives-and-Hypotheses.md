@@ -6,6 +6,8 @@ Some GPU jobs do not have to run immediately; they only have to finish before a 
 
 The jobs are language model (LLM) batch tasks, for example processing a day's customer complaints overnight. Energy is measured at the wall socket.
 
+See [Introduction & Motivation](Introduction-and-Motivation) for the project background.
+
 ## 2. Research Questions
 
 | ID | Question |
@@ -28,19 +30,21 @@ The jobs are language model (LLM) batch tasks, for example processing a day's cu
 
 ## 4. Hypotheses
 
-"GPU setting" means a fixed GPU clock speed. "Full speed" means no limit is applied.
+In these experiments, a GPU setting is either a fixed GPU clock or the unlocked setting. In the unlocked setting, labelled "full speed", the device manages its own clock.
 
 | ID | Question | Hypothesis |
 |-|-|-|
 | H1 | RQ1 | For every task, a lower GPU clock can save energy with only a small slowdown. |
 | H2 | RQ1 | Tasks that mostly write text slow down less at lower clocks than tasks that mostly read text. |
-| H3 | RQ2 | The duration of a job can be predicted before it runs, even though its output length is not known yet. |
+| H3 | RQ2 | Job duration can be predicted from input token counts and estimated output lengths before the job runs. |
 | H4 | RQ3 | Choosing the start time and the GPU setting together saves more than choosing only one of them. |
 | H5 | RQ3 | Information available in advance keeps most of the saving that perfect knowledge of the future would give. |
 | H6 | RQ1 | The lowest GPU clock does not use the least energy, because the job takes longer and the rest of the computer keeps using power. |
 | H7 | RQ1 | Measuring only the GPU makes the saving look larger than it is for the whole computer. |
 
-The exact success criterion of each objective and hypothesis is on the [Methodology](Methodology) page. A hypothesis that is not supported is still a result; it does not mean that the project failed.
+For H3, we evaluate duration estimates on held-out documents and report errors separately for known and estimated output lengths. For O6, we compare predicted wall energy with measured wall energy at the run level.
+
+The Methodology page will document the evaluation criteria for the objectives and hypotheses. The evaluation reports which hypotheses the results support.
 
 
 ## 5. Scope
