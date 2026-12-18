@@ -35,7 +35,9 @@ Power plants emit different amounts of CO₂: a lignite plant emits a lot, a win
 ci = Σ (generation_i × EF_i) / (licensed generation + unlicensed generation)
 ```
 
-The method follows Ulutaş and Kurt \[18]. See the [data pipeline README](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/src/data_pipeline/README.md#method) for what is included and left out.
+The method follows Ulutaş and Kurt \[18]. See [Emission Factors](#emission-factors) for the values used and [What Is Included and Left Out](#what-is-included-and-left-out) for the scope.
+
+### Emission Factors
 
 |Source|EF (kg CO₂ per kWh)|Where the value comes from|
 |-|-|-|
@@ -47,24 +49,32 @@ The method follows Ulutaş and Kurt \[18]. See the [data pipeline README](https:
 |LNG|0.400|not in the ETKB list; assumed equal to natural gas|
 |Fuel oil|1.240|T.C. ETKB (2025) \[17]|
 |Naphtha|1.240|not in the ETKB list; assumed equal to fuel oil|
-|Geothermal|0.580|Akın, Orucu and Fridriksson (2020)|
+|Geothermal|0.580|Akın, Orucu and Fridriksson (2020): measured at Turkish plants. Ulutaş and Kurt \[18] use 0.|
 |Hydro, wind, solar, biomass, waste heat|0.0|no CO₂ while generating|
+|All unlicensed generation|0.0|mostly solar|
+
+### What Is Included and Left Out
+
+* **Direct CO₂ only:** only the CO₂ emitted while generating (operational emissions) is counted. Life-cycle emissions are not included.
+* **Average, not marginal:** `ci` is the average intensity of all generation in the hour, not a marginal intensity (the intensity of the plant that would cover extra demand).
+* **Unlicensed generation is a lower bound:** see [Limitations](#5-limitations).
 
 ## 4\. Planned Carbon Intensity (`ci_planned`)
 
-**The problem:** unlicensed generation is published 1.5–2 months late. When the scheduler decides in the evening which hour to use tomorrow, the actual `ci` of tomorrow's hours is not known.
+**The problem:** unlicensed generation is published 1–2 months late. When the scheduler decides in the evening which hour to use tomorrow, the actual `ci` of tomorrow's hours is not known.
 
 **The solution:** EPİAŞ publishes a generation plan (KGÜP) for the next day, on the day before. The same formula applied to this plan gives `ci_planned`.
 
 * The scheduler decides with `ci_planned` and the day-ahead price. The results are scored with the actual `ci` and price.
 * The simulation assumes the plan is available from 23:00 on the day before.
 * `ci_planned` is available from 2023-01-01.
+* `ci_planned` uses only the sources that appear in both `kgup-v1` and `rt-gen`. The plan's `diger` ("other") source and the sources that appear only in `rt-gen` (about 0.5% of generation) are left out.
 
 See [`notebooks/planned_ci_eda.ipynb`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/notebooks/planned_ci_eda.ipynb) for how close the plan is to the actual values.
 
 ## 5\. Limitations
 
-* **Late unlicensed data:** because of the 1.5–2 month delay, the table always ends about two months in the past.
+* **Late unlicensed data:** because of the 1–2 month delay, the table always ends about two months in the past.
 * **Unlicensed generation may be too low:** only the electricity fed into the grid is reported, so `ci` may be slightly too high.
 * **EPİAŞ can revise values:** published values may change later. Each update downloads the last three months again to catch this.
 * **Geothermal factor:** we use 0.58, a value measured at Turkish plants. Ulutaş and Kurt \[18] use 0, so our `ci` is slightly higher than theirs.
@@ -96,12 +106,27 @@ The data is downloaded and the table rebuilt with `update.py`. Each release gets
 
 See the [data pipeline README](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/src/data_pipeline/README.md#run) for how to run it, and [Updating the data](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/src/data_pipeline/README.md#updating-the-data) for the release steps.
 
+### Raw Data and the Manifest
+
+The downloaded files are stored as `data/raw/<call>/YYYY-MM.parquet`, one file per EPİAŞ data set and month. They are not in git; they stay only on the computer of the person who downloaded them.
+
+`data/raw/MANIFEST.csv` **is** in git. It records which raw data the committed `hourly.parquet` was built from, with one row per raw file:
+
+|Column|Meaning|
+|-|-|
+|`call`, `month`|Which data set and month the file holds|
+|`fetched_at`|When these values were first downloaded|
+|`rows`, `expected_rows`|Hours in the file and hours in that month; fewer rows means missing hours|
+|`sha256`|A fingerprint of the values; it changes only when the data changes|
+
+**Why it is kept:** EPİAŞ sometimes changes values it has already published. Since the raw files are not in git, the manifest is the record of the data behind each release: a changed `sha256` for an old month shows exactly which month was revised. `update.py` rewrites the manifest from the files on disk at the end of every run; it is never edited by hand. Before building, `checks.py` verifies that the manifest matches the files on disk and that every month up to the end of the table is complete.
+
 ## References
 
 Citation numbers follow the [Literature Review and Related Work](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Literature-Review) page:
 
 * \[17] T.C. Enerji ve Tabii Kaynaklar Bakanlığı, "Türkiye Elektrik Üretimi ve Elektrik Tüketim Noktası Emisyon Faktörleri (2023)," 2025.
-* \[18] T. Ulutaş and Ü. Kurt, "Decomposing Türkiye's official grid emission factor: Hourly resolution, publication lag, and limits of reconstruction," Electricity, vol. 7, no. 4, Art. no. 123, 2026.
+* \[18] T. Ulutaş and Ü. Kurt, "Decomposing Türkiye's official grid emission factor: Hourly resolution, publication lag, and limits of reconstruction," Electricity, vol. 7, no. 4, Art. no. 123, 2026. https://doi.org/10.3390/electricity7040123
 
 Not in the Literature Review:
 
