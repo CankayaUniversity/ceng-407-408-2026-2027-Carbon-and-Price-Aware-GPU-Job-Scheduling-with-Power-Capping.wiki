@@ -15,11 +15,7 @@ Four steps answer the [research questions](Research-Objectives-and-Hypotheses):
  
 ## 2\. Datasets
  
-|Dataset|Source|What it gives the method|Details|
-|-|-|-|-|
-|Grid data|EPİAŞ Transparency Platform, hourly, 2021-01 to 2026-10|the price and carbon intensity of every hour|[Grid Data](Grid-Data)|
-|Task data|CFPB Consumer Complaint Database (U.S.), narratives archive|the LLM jobs: what is computed|[Task Data](Task-Data)|
-|Measurement data|own measurements: smart plug at the wall, NVML on the GPU, once per second|how long a job takes and how much energy it uses at each GPU setting|[Measurement Data](Measurement-Data)|
+Grid data (EPİAŞ, hourly, 2021-01 to 2026-10), task data (CFPB complaints) and measurement data (plug and NVML, once per second) are described in [Dataset Description and Preprocessing](Dataset-Description-and-Preprocessing#1-overview).
  
 * **Carbon intensity** is computed from generation per source ([Grid Data](Grid-Data#3-how-carbon-intensity-is-calculated)). Only `ci` scores results; it is published one to two months late, so strategies use other versions ([section 6](#6-scheduling-experiment)).
 * **Workload:** classification (480 complaints), summarization (120) and synthetic generation (32 specifications), from input- to output-heavy; one task file is one job ([Task Data](Task-Data#3-tasks)).
