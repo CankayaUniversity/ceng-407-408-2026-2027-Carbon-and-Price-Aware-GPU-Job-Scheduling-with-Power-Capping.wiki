@@ -1,10 +1,10 @@
 # CO₂RE – Methodology
  
-This page describes how the project's data are produced and how its experiments are run, so that every result on this wiki can be traced back to a procedure. Each dataset has its own page with the details; this page summarizes them and links to them instead of repeating them.
+How the project's data are produced and its experiments run. Details are on the linked pages.
  
 ## 1\. Overview
  
-The project asks whether moving a deferrable GPU job in time and running it at a different GPU setting can lower its electricity cost and carbon emissions without missing its deadline (see [Research Objectives and Hypotheses](Research-Objectives-and-Hypotheses)). The method has four steps:
+Four steps answer the [research questions](Research-Objectives-and-Hypotheses):
  
 |Step|What is done|Result|
 |-|-|-|
@@ -21,13 +21,10 @@ The project asks whether moving a deferrable GPU job in time and running it at a
 |Task data|CFPB Consumer Complaint Database (U.S.), narratives archive|the LLM jobs: what is computed|[Task Data](Task-Data)|
 |Measurement data|own measurements: smart plug at the wall, NVML on the GPU, once per second|how long a job takes and how much energy it uses at each GPU setting|[Measurement Data](Measurement-Data)|
  
-Three choices of the method follow from these data:
- 
-* **Carbon intensity is computed, not downloaded.** EPİAŞ publishes generation per source, not emissions. Each hour's intensity is the emissions of all sources (generation × emission factor) divided by the generation. Three versions are kept: `ci` from all plants, `ci_licensed_only` from licensed plants and `ci_planned` from the next-day plan (KGÜP) ([Grid Data](Grid-Data#3-how-carbon-intensity-is-calculated)). Only `ci` scores results. Strategies cannot use it, because unlicensed generation is published one to two months late ([section 6](#6-scheduling-experiment)).
-* **The workload is a fixed set of real complaints.** Three tasks cover the two phases of LLM inference: classification (480 complaints; long input, very short output), summarization (120 complaints; long input, medium output) and synthetic complaint generation (32 specifications; very short input, long output). One task file is one job. Prompts, output limits, temperature and seed are fixed, so the outputs do not change between runs ([Task Data](Task-Data#6-how-the-tasks-are-run)).
-* **Energy is measured at the wall.** The plug measures the whole computer, which is what the electricity bill and the grid see. GPU power from NVML is logged as well, but only as a secondary value ([Measurement Data](Measurement-Data)).
- 
-No dataset is augmented ([Dataset Description and Preprocessing](Dataset-Description-and-Preprocessing#2-augmentation)).
+* **Carbon intensity** is computed from generation per source ([Grid Data](Grid-Data#3-how-carbon-intensity-is-calculated)). Only `ci` scores results; it is published one to two months late, so strategies use other versions ([section 6](#6-scheduling-experiment)).
+* **Workload:** classification (480 complaints), summarization (120) and synthetic generation (32 specifications), from input- to output-heavy; one task file is one job ([Task Data](Task-Data#3-tasks)).
+* **Energy** is measured at the wall, as the bill and the grid see it; NVML GPU power is secondary.
+* No dataset is augmented ([Dataset Description and Preprocessing](Dataset-Description-and-Preprocessing#2-augmentation)).
  
 ## 3\. GPU Measurements
  
@@ -41,11 +38,9 @@ No dataset is augmented ([Dataset Description and Preprocessing](Dataset-Descrip
 |Wall meter|Shelly Plug M Gen3, once per second|same|
 |GPU telemetry|NVML, once per second|same|
  
-The GPU setting is a **clock lock** (`nvidia-smi -lgc`). A power limit in watts (`nvidia-smi -pl`) is not supported by these laptop GPUs, so the "power capping" of the project title is done with the clock. "Full speed" is the unlocked GPU, which manages its own clock: under load about 2200–2400 MHz on pc-1, but only about 1300–1500 MHz on pc-2, whose GPU is power-limited. pc-2 was therefore measured only up to 1500 MHz. The two laptops run different models, so they are not a GPU-only comparison. pc-1 is the main dataset; pc-2 repeats the method independently on a second computer (`test/llm-estimation-test/`).
+"Power capping" is a **clock lock** (`nvidia-smi -lgc`); a watt limit (`-pl`) is not supported ([Measurement Data](Measurement-Data#2-setup)). "Full speed" (unlocked) runs at about 2200–2400 MHz on pc-1 and 1300–1500 MHz on the power-limited pc-2 ([pc-2](Measurement-Data#7-second-laptop-pc-2)). The laptops run different models, so they are not a GPU-only comparison. pc-1 is the main dataset.
  
-### What is measured
- 
-Every run logs the wall power, the GPU's power, clock, temperature and utilization, and a phase label once per second. LLM jobs also log the token counts and server timings of every request (numbers only). The GPU energy counter and the battery state are logged since December 2026, so pc-1's sweeps do not have them ([Measurement Data](Measurement-Data#3-files)).
+Logged once per second: wall power, GPU power, clock, temperature, utilization and phase; for LLM jobs also each request's tokens and timings. Battery and GPU energy counter only since December 2026 ([Measurement Data](Measurement-Data#3-files)).
  
 ### How energy is computed
  
@@ -55,7 +50,7 @@ Every run logs the wall power, the GPU's power, clock, temperature and utilizati
 |Above idle|the energy the job adds to a computer that is on anyway|
 |GPU energy|secondary; used for H7|
  
-Above idle uses one idle power per sweep: that of the computer with the GPU clock unlocked, from the idle phases (`idle1`) of its runs. Idle power changes between days and even within one sweep (19–28 W on pc-1). Definitions: [Measurement Data](Measurement-Data#4-how-energy-is-computed).
+Above idle uses one idle power per sweep (GPU unlocked, from the `idle1` phases); it varies even within a sweep (19–28 W on pc-1). Definitions: [Measurement Data](Measurement-Data#4-how-energy-is-computed).
  
 ## 4\. Experiment Protocol
  
@@ -73,7 +68,7 @@ Cool down until the GPU is below 50 °C → 30 s idle → the job → 30 s idle.
  
 ### Conditions
  
-On mains power with the battery not charging. Since December 2026 the battery state is logged every second, and a run during which it charged or discharged is repeated; pc-1's sweeps are older ([Measurement Data](Measurement-Data#8-assumptions-and-limitations)). Screen brightness fixed, screen-off and sleep disabled, browser and other programs closed, Windows updates and cloud sync paused. Nobody touches the computer during a sweep, and every disturbance is written into a notes file.
+On mains power with the battery not charging (since December 2026 a run in which it charged or discharged is repeated; [Measurement Data](Measurement-Data#8-assumptions-and-limitations)). Screen brightness fixed, screen-off and sleep disabled, browser and other programs closed, Windows updates and cloud sync paused. Nobody touches the computer during a sweep, and every disturbance is written into a notes file.
  
 ### When data are not used
  
@@ -99,7 +94,7 @@ The scheduler needs a job's duration and energy at every GPU setting before the 
  
 ## 6\. Scheduling Experiment
  
-The strategies are compared on historical data in a simulation (`src/simulation`):
+Historical simulation (`src/simulation`):
  
 |Item|Value|
 |-|-|
@@ -110,7 +105,7 @@ The strategies are compared on historical data in a simulation (`src/simulation`
 |Objective|cost (TL), carbon (kg CO₂) or cost + carbon price × carbon|
 |Energy counted|above idle (default: the computer is on anyway) or all wall energy|
  
-**What a strategy knows when the job arrives:** the day-ahead price is published at 14:00 for the next day, so the price is known up to the deadline. The actual carbon intensity is not known. A strategy uses either the latest observed day of `ci_licensed_only` (`naive`) or the latest published KGÜP plan (`planned`). The next day's plan is assumed published by 23:00, so the night hours use today's plan ([Grid Data](Grid-Data#4-planned-carbon-intensity-ci_planned)). Every decision is scored afterwards with the actual price and the actual `ci`, and the deadline is checked with the measured duration.
+**Known at arrival:** the price up to the deadline (published at 14:00); for carbon, the latest day of `ci_licensed_only` (`naive`) or the latest KGÜP plan (`planned`; at night, today's plan — [Grid Data](Grid-Data#4-planned-carbon-intensity-ci_planned)). Decisions are scored with the actual price and `ci`, deadlines with the measured duration.
  
 |Strategy|Start time|GPU setting|
 |-|-|-|
@@ -139,15 +134,9 @@ O6 (real hardware) is tested in the spring semester: selected schedules are run 
  
 ## 8\. Limits of the Method
  
-* Mostly one computer and one model; the second laptop runs a smaller model, so the two are not directly compared.
+* Mostly one computer and one model ([section 3](#3-gpu-measurements)).
 * Three runs per setting; differences smaller than the run-to-run spread are not interpreted.
-* One job per day in the scheduling experiment; several jobs competing for the GPU are planned for the spring semester.
-* The price is the wholesale day-ahead price, and the carbon intensity is the average of generation in Türkiye, not the marginal emissions of an extra kWh.
-* The complaints are English texts about U.S. financial products, used as a stand-in for a bank's complaint workload.
- 
-## Related
- 
-* [Research Objectives and Hypotheses](Research-Objectives-and-Hypotheses)
-* [Dataset Description and Preprocessing](Dataset-Description-and-Preprocessing): [Grid Data](Grid-Data), [Task Data](Task-Data), [Measurement Data](Measurement-Data)
-* [Project Plan](Project-Plan)
+* One job per day; competing jobs are planned for the spring semester ([Project Plan](Project-Plan)).
+* Wholesale day-ahead price and average, not marginal, carbon intensity ([Grid Data](Grid-Data#5-limitations)).
+* U.S. complaint texts stand in for a bank's workload ([Task Data](Task-Data#8-assumptions-and-limitations)).
  
