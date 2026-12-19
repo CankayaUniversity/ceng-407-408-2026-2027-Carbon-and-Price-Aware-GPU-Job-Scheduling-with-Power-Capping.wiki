@@ -2,12 +2,12 @@
 
 ## 1\. What Is It?
 
-Grid data is a table with one row per hour for Türkiye, from January 2021 to October 2026 (51,120 hours). Each row gives two values for that hour:
+Grid data is a table with one row per hour for Türkiye, from January 2021 to October 2026 (51,120 hours). The two main quantities for each hour are:
 
 * **Price:** what electricity cost on the wholesale market.
-* **Carbon intensity (`ci`):** how much CO₂ was emitted, on average, for each kWh of electricity produced.
+* **Carbon intensity (`ci`):** the estimated average CO₂ emissions per kWh of electricity generated.
 
-The scheduler uses this table to choose when a GPU job should run. A job that can wait is moved to an hour that is cheaper, cleaner, or both.
+The scheduler uses the price and a carbon forecast to compare start times for jobs that can wait. The simulation then scores each schedule using the recorded price and the estimated `ci` for the hours when the job runs.
 
 The table is stored as `data/processed/hourly.parquet` in the code repository. See the [data pipeline README](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/src/data_pipeline/README.md#output-dataprocessedhourlyparquet) for the full list of columns.
 
@@ -24,7 +24,7 @@ All data comes from the **EPİAŞ Transparency Platform**, the public data servi
 
 ## 3\. How Carbon Intensity Is Calculated
 
-Power plants emit different amounts of CO₂: a lignite plant emits a lot, a wind farm emits nothing. The carbon intensity of an hour is the average over all plants, weighted by how much each source produced in that hour:
+Generation sources have different emission factors. For example, the model assigns a higher factor to lignite than to wind. The carbon intensity of an hour is the average over all plants, weighted by how much each source produced in that hour:
 
 1. Take the generation of each source in that hour.
 2. Multiply it by the source's **emission factor** (EF), the CO₂ it emits per unit of electricity (table below). This gives the CO₂ from that source.
@@ -32,7 +32,7 @@ Power plants emit different amounts of CO₂: a lignite plant emits a lot, a win
 4. Divide by the total generation of the hour, licensed and unlicensed.
 
 ```
-ci = Σ (generation_i × EF_i) / (licensed generation + unlicensed generation)
+ci = Σ (generation\_i × EF\_i) / (licensed generation + unlicensed generation)
 ```
 
 The method follows Ulutaş and Kurt \[18]. See [Emission Factors](#emission-factors) for the values used and [What Is Included and Left Out](#what-is-included-and-left-out) for the scope.
@@ -50,8 +50,8 @@ The method follows Ulutaş and Kurt \[18]. See [Emission Factors](#emission-fact
 |Fuel oil|1.240|T.C. ETKB (2025) \[17]|
 |Naphtha|1.240|not in the ETKB list; assumed equal to fuel oil|
 |Geothermal|0.580|Akın, Orucu and Fridriksson (2020): measured at Turkish plants. Ulutaş and Kurt \[18] use 0.|
-|Hydro, wind, solar, biomass, waste heat|0.0|no CO₂ while generating|
-|All unlicensed generation|0.0|mostly solar|
+|Hydro, wind, solar, biomass, waste heat|0.0|assigned zero in the model for operational CO₂|
+|All unlicensed generation|0.0|assumed zero because most reported unlicensed generation is solar|
 
 ### What Is Included and Left Out
 
@@ -59,46 +59,49 @@ The method follows Ulutaş and Kurt \[18]. See [Emission Factors](#emission-fact
 * **Average, not marginal:** `ci` is the average intensity of all generation in the hour, not a marginal intensity (the intensity of the plant that would cover extra demand).
 * **Unlicensed generation is a lower bound:** see [Limitations](#5-limitations).
 
-## 4\. Planned Carbon Intensity (`ci_planned`)
+## 4\. Planned Carbon Intensity (`ci\_planned`)
 
 **The problem:** unlicensed generation is published 1–2 months late. When the scheduler decides in the evening which hour to use tomorrow, the actual `ci` of tomorrow's hours is not known.
 
-**The solution:** EPİAŞ publishes a generation plan (KGÜP) for the next day, on the day before. The same formula applied to this plan gives `ci_planned`.
+**The solution:** EPİAŞ publishes a generation plan (KGÜP) for the next day, on the day before. The same formula applied to this plan gives `ci\_planned`.
 
-* The scheduler decides with `ci_planned` and the day-ahead price. The results are scored with the actual `ci` and price.
-* The simulation assumes the plan is available from 23:00 on the day before.
-* `ci_planned` is available from 2023-01-01.
-* `ci_planned` uses only the sources that appear in both `kgup-v1` and `rt-gen`. The plan's `diger` ("other") source and the sources that appear only in `rt-gen` (about 0.5% of generation) are left out.
+* The default forecast (`naive`) repeats the value of `ci\_licensed\_only` for the same hour of the latest observed day. This series uses licensed generation only.
+* The `planned` forecast uses `ci\_planned` for hours covered by plans published by the time the job arrives. For later hours, it repeats the same hour of the latest published plan.
+* By default, the simulation assumes the next day's plan is available at 23:00 Istanbul time. For a job arriving at 18:00, the `planned` forecast therefore uses today's 02:00 plan value for 02:00 tomorrow.
+* Both forecasts use the published day-ahead price for the standard overnight window. The simulation scores both against the recorded price and `ci`. The `actual` mode uses hindsight for comparison.
+* `ci\_planned` is available from 2023-01-01.
+* `ci\_planned` uses only the sources that appear in both `kgup-v1` and `rt-gen`. The plan's `diger` ("other") source and the sources that appear only in `rt-gen` (about 0.5% of generation) are left out.
 
-See [`notebooks/planned_ci_eda.ipynb`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/notebooks/planned_ci_eda.ipynb) for how close the plan is to the actual values.
+See [`notebooks/planned\_ci\_eda.ipynb`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/notebooks/planned_ci_eda.ipynb) for how close the plan is to the actual values.
 
 ## 5\. Limitations
 
-* **Late unlicensed data:** because of the 1–2 month delay, the table always ends about two months in the past.
+* **Late unlicensed data:** the table ends at the latest complete month across the required datasets. Unlicensed generation usually limits coverage because it arrives 1–2 months late.
 * **Unlicensed generation may be too low:** only the electricity fed into the grid is reported, so `ci` may be slightly too high.
 * **EPİAŞ can revise values:** published values may change later. Each update downloads the last three months again to catch this.
 * **Geothermal factor:** we use 0.58, a value measured at Turkish plants. Ulutaş and Kurt \[18] use 0, so our `ci` is slightly higher than theirs.
-* **Same emission factors for every year:** the 2023 factors \[17], the latest published, are used for all years. They change only a few percent from year to year, and the same factor applies to every hour, so which hours are cleanest does not change.
+* **Same emission factors for every year:** the model applies the factors in Section 3 throughout the study period. Changing a source's factor could change the ranking of hours because the generation mix varies by hour.
 * **Price is the wholesale energy price only.** What a company actually pays depends on its contract:
-  * Most large consumers (non-residential, above 15,000 kWh per year) pay one price for the whole month, based on the monthly average price (EPDK, 2025; EPDK, 2018, Art. 6). For them, moving a job to another hour does not lower the bill; using less energy (a lower GPU power limit) does.
-  * Moving a job lowers the bill only with a contract priced hour by hour, or with the company's own solar plant: since 1 May 2026, own generation is offset against consumption hour by hour (EPDK, 2026).
-  * Carbon savings do not depend on the contract.
+
+  * With a flat price per kWh over the month, shifting a job within that month leaves its energy charge unchanged if it uses the same amount of electricity.
+  * With hourly pricing, the timing of a job can affect the energy charge. On-site generation and the applicable settlement rules can also affect the bill.
+  * The simulation uses hourly wholesale prices. Its carbon calculation depends on the job's energy use and the grid mix in each hour.
 
   See [Research Objectives and Hypotheses](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Research-Objectives-and-Hypotheses).
 
 ## 6\. Data Quality
 
-Results for the release `data-2026-10` (51,120 hours). Rebuilding the table did not change any values in the previously covered range.
+Results for the release `data-2026-10` (51,120 hours). The tag and revision `a28c3c5` contain the same `hourly.parquet` file.
 
 |Check|Result|
 |-|-|
 |Hours with `ci`|100% (target > 95%)|
-|Hours with `ci_planned`|65.7% (only from 2023-01-01)|
+|Hours with `ci\_planned`|65.7% (only from 2023-01-01)|
 |Duplicate hours|none|
 |Time zone|Europe/Istanbul|
-|Largest difference between EPİAŞ's `total` and the sum of the sources|23.17 MWh, consistent with Ulutaş and Kurt \[18]|
+|Largest absolute difference between EPİAŞ's `total` and the sum of licensed sources plus `importExport`|23.17 MWh (reported for this release)|
 
-Licensed generation is computed by adding up the sources, not taken from EPİAŞ's `total` column; the last row shows how far the two differ.
+The pipeline sums domestic sources to calculate licensed generation. It includes `importExport` only in the balance check in the last row.
 
 ## 7\. Updating and Versions
 
@@ -110,20 +113,20 @@ See the [data pipeline README](https://github.com/CankayaUniversity/ceng-407-408
 
 The downloaded files are stored as `data/raw/<call>/YYYY-MM.parquet`, one file per EPİAŞ data set and month. They are not in git; they stay only on the computer of the person who downloaded them.
 
-`data/raw/MANIFEST.csv` **is** in git. It records which raw data the committed `hourly.parquet` was built from, with one row per raw file:
+[`data/raw/MANIFEST.csv`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/a28c3c5c1938b50ff065a112806fe220dda01314/data/raw/MANIFEST.csv) **is** in git. For the October 2026 release, the `data-2026-10` tag contains the processed table only. Revision `a28c3c5` includes the same table and the manifest, with one row per raw file:
 
 |Column|Meaning|
 |-|-|
 |`call`, `month`|Which data set and month the file holds|
-|`fetched_at`|When these values were first downloaded|
-|`rows`, `expected_rows`|Hours in the file and hours in that month; fewer rows means missing hours|
+|`fetched\_at`|When these values were first downloaded|
+|`rows`, `expected\_rows`|Hours in the file and hours in that month; fewer rows means missing hours|
 |`sha256`|A fingerprint of the values; it changes only when the data changes|
 
 **Why it is kept:** EPİAŞ sometimes changes values it has already published. Since the raw files are not in git, the manifest is the record of the data behind each release: a changed `sha256` for an old month shows exactly which month was revised. `update.py` rewrites the manifest from the files on disk at the end of every run; it is never edited by hand. Before building, `checks.py` verifies that the manifest matches the files on disk and that every month up to the end of the table is complete.
 
 ## References
 
-Citation numbers follow the [Literature Review and Related Work](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Literature-Review) page:
+Citation numbers follow the [Literature Review](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/wiki/Literature-Review) page:
 
 * \[17] T.C. Enerji ve Tabii Kaynaklar Bakanlığı, "Türkiye Elektrik Üretimi ve Elektrik Tüketim Noktası Emisyon Faktörleri (2023)," 2025.
 * \[18] T. Ulutaş and Ü. Kurt, "Decomposing Türkiye's official grid emission factor: Hourly resolution, publication lag, and limits of reconstruction," Electricity, vol. 7, no. 4, Art. no. 123, 2026. https://doi.org/10.3390/electricity7040123
@@ -134,3 +137,4 @@ Not in the Literature Review:
 * EPDK, "Board Decision No. 13908 of 30 October 2025 on the last-resort supply tariff (consumption limits and KBK for 2026)," Resmî Gazete, 31 October 2025. https://www.epdk.gov.tr/Detay/Icerik/3-15589/son-kaynak-tedarik-tarifesi
 * EPDK, "Son Kaynak Tedarik Tarifesinin Düzenlenmesi Hakkında Tebliğ (Communiqué on the last-resort supply tariff)," Resmî Gazete No. 30307, 20 January 2018, Art. 6 (amended Resmî Gazete No. 32724, 16 November 2024).
 * EPDK, "Board Decision No. 14531 of 30 April 2026 on the procedures and principles for netting of unlicensed generation plants and associated consumption facilities," together with the amendment to the Unlicensed Electricity Generation Regulation, Resmî Gazete, 2 April 2026 (hourly netting, effective 1 May 2026).
+
