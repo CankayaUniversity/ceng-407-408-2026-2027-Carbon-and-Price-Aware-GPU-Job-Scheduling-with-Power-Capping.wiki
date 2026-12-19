@@ -54,9 +54,9 @@ The three tasks cover the two phases of LLM inference: reading the input (prefil
 |`labels.json`|–|the 8 product labels, issues per product, source counts|
 |`manifest.json`|–|parameters, source SHA-256, SHA-256 and row count of every file|
 
-The complaint files have `id`, `date_received`, `product` (the label), `sub_product`, `issue`, `sub_issue`, `company`, `n_words`, `n_chars` and `text` (the complaint). `synth_spec.jsonl` has `id`, `product`, `issue`; `tr_subset.jsonl` has `id`, `product`, `text_en`.
+Each complaint file holds the complaint text, its product label and CFPB metadata.
 
-**Products (labels):** among the products with at least 70 complaints of 50–269 words (60 test + 10 dev), the 8 with the most narratives in the archive: Debt collection (8,263), Checking or savings account (3,450), Credit card (3,362), Money transfer, virtual currency, or money service (1,664), Mortgage (1,257), Vehicle loan or lease (1,028), Credit reporting or other personal consumer reports (816), Student loan (704).
+**Products (labels):** among the products with at least 70 complaints of 50–269 words (60 test + 10 dev), the 8 with the most narratives in the archive: Debt collection; Checking or savings account; Credit card; Money transfer, virtual currency, or money service; Mortgage; Vehicle loan or lease; Credit reporting or other personal consumer reports; Student loan.
 
 **Where the jobs appear:** as `llm_classify_480`, `llm_summarize_120` and `llm_synth_32` in [`job_profile.csv`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/test/shelly-plug-test/results/job_profile.csv) (pc-1) and [`job_profile_pc-2.csv`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/test/llm-estimation-test/results/task_sweeps/job_profile_pc-2.csv) (pc-2). The token counts and timings of every request are in [`data/raw/requests/`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/test/shelly-plug-test/data/raw/requests) (numbers only, no texts).
 
@@ -94,7 +94,6 @@ Lowering the GPU clock changes time and energy, not the result. In each pc-1 tas
 * **One source country:** the complaints are about U.S. financial products. The project uses them as a realistic stand-in for a bank's complaint workload, not as Turkish banking data.
 * **English tokens:** the same content in Turkish would probably need more tokens, so a Turkish job of the same size would take longer; this has not been measured.
 * **Fixed job size:** each file is one job of fixed size. Larger or smaller jobs are estimated from per-token rates (see the job profiler in [Methodology](Methodology#5-estimation)).
-* **Output caps:** the caps and prompts are kept as they are so that all sweeps stay comparable, although 3 summaries are cut at 160 tokens and the synthetic complaints are longer than the prompt asks.
 
 ## 9\. How to Regenerate
 
