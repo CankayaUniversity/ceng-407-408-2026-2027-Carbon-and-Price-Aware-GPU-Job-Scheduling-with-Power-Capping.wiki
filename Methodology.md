@@ -23,11 +23,11 @@ The project asks whether moving a deferrable GPU job in time and running it at a
  
 Three choices of the method follow from these data:
  
-* **Carbon intensity is computed, not downloaded.** EPİAŞ publishes generation per source, not emissions. Carbon intensity is the emissions of all generation (each source × its emission factor) divided by the generation, for every hour. Three versions are kept: `ci` from all generation (licensed and unlicensed plants), `ci_licensed_only` from licensed plants only and `ci_planned` from the next-day generation plan (KGÜP). Only `ci` is used to score results. It cannot be used to make decisions, because unlicensed generation is published one to two months late; strategies decide with `ci_licensed_only` or `ci_planned` instead ([Grid Data](Grid-Data)).
-* **The workload is a fixed set of real complaints.** Three tasks cover the two phases of LLM inference: classification (480 complaints; long input, very short output), summarization (120 complaints; long input, medium output) and synthetic complaint generation (32 specifications; very short input, long output). One task file is one job. The prompts, output limits (16, 160 and 400 tokens), temperature 0 and seed 42 are the same in every run, so the outputs do not change between runs ([Task Data](Task-Data)).
+* **Carbon intensity is computed, not downloaded.** EPİAŞ publishes generation per source, not emissions. Each hour's intensity is the emissions of all sources (generation × emission factor) divided by the generation. Three versions are kept: `ci` from all plants, `ci_licensed_only` from licensed plants and `ci_planned` from the next-day plan (KGÜP) ([Grid Data](Grid-Data#3-how-carbon-intensity-is-calculated)). Only `ci` scores results. Strategies cannot use it, because unlicensed generation is published one to two months late ([section 6](#6-scheduling-experiment)).
+* **The workload is a fixed set of real complaints.** Three tasks cover the two phases of LLM inference: classification (480 complaints; long input, very short output), summarization (120 complaints; long input, medium output) and synthetic complaint generation (32 specifications; very short input, long output). One task file is one job. Prompts, output limits, temperature and seed are fixed, so the outputs do not change between runs ([Task Data](Task-Data#6-how-the-tasks-are-run)).
 * **Energy is measured at the wall.** The plug measures the whole computer, which is what the electricity bill and the grid see. GPU power from NVML is logged as well, but only as a secondary value ([Measurement Data](Measurement-Data)).
  
-No dataset is augmented: the grid data is the signal the strategies are scored on, the complaints only define the workload, and measurements are repeated instead of simulated ([Dataset Description and Preprocessing](Dataset-Description-and-Preprocessing)).
+No dataset is augmented ([Dataset Description and Preprocessing](Dataset-Description-and-Preprocessing#2-augmentation)).
  
 ## 3\. GPU Measurements
  
@@ -45,21 +45,21 @@ The GPU setting is a **clock lock** (`nvidia-smi -lgc`). A power limit in watts 
  
 ### What is measured
  
-Every run logs once per second: the wall power of the computer, the GPU's power, clock, temperature and utilization, and a phase label; since December 2026 also the GPU's energy counter and the battery state. For LLM jobs, the token counts and server timings of every request are logged as well (numbers only, no texts). See [Measurement Data](Measurement-Data#3-files) for the files.
+Every run logs the wall power, the GPU's power, clock, temperature and utilization, and a phase label once per second. LLM jobs also log the token counts and server timings of every request (numbers only). The GPU energy counter and the battery state are logged since December 2026, so pc-1's sweeps do not have them ([Measurement Data](Measurement-Data#3-files)).
  
 ### How energy is computed
  
-|Value|Definition|Use|
-|-|-|-|
-|Wall energy|plug power × time over the job (load phase)|main result|
-|Above idle|wall energy − idle power × duration|the energy the job adds to a computer that is on anyway|
-|GPU energy|NVML power × time over the job|secondary; used for H7|
+|Value|Use|
+|-|-|
+|Wall energy|main result|
+|Above idle|the energy the job adds to a computer that is on anyway|
+|GPU energy|secondary; used for H7|
  
-The idle power is that of the computer with the GPU clock unlocked. It is estimated separately for every sweep from the idle phase before each run, because it changes from day to day (19–28 W before the runs of one sweep on pc-1). Details: [Measurement Data](Measurement-Data#4-how-energy-is-computed).
+Above idle uses one idle power per sweep: that of the computer with the GPU clock unlocked, from the idle phases (`idle1`) of its runs. Idle power changes between days and even within one sweep (19–28 W on pc-1). Definitions: [Measurement Data](Measurement-Data#4-how-energy-is-computed).
  
 ## 4\. Experiment Protocol
  
-The full protocol, with the reasons for each rule and a checklist for use during a sweep, is `test/shelly-plug-test/MEASUREMENT_PROTOCOL.md`. Both laptops follow it.
+The full protocol, with the reasons for each rule and a checklist for use during a sweep, is `test/shelly-plug-test/MEASUREMENT_PROTOCOL.md`. The task sweeps of both laptops follow it.
  
 ### One run
  
@@ -73,7 +73,7 @@ Cool down until the GPU is below 50 °C → 30 s idle → the job → 30 s idle.
  
 ### Conditions
  
-On mains power with the battery not charging (the battery state is logged every second, and a run during which it charged or discharged is repeated), screen brightness fixed, screen-off and sleep disabled, browser and other programs closed, Windows updates and cloud sync paused. Nobody touches the computer during a sweep, and every disturbance is written into a notes file.
+On mains power with the battery not charging. Since December 2026 the battery state is logged every second, and a run during which it charged or discharged is repeated; pc-1's sweeps are older ([Measurement Data](Measurement-Data#8-assumptions-and-limitations)). Screen brightness fixed, screen-off and sleep disabled, browser and other programs closed, Windows updates and cloud sync paused. Nobody touches the computer during a sweep, and every disturbance is written into a notes file.
  
 ### When data are not used
  
@@ -87,14 +87,14 @@ On mains power with the battery not charging (the battery state is logged every 
  
 ### Output check
  
-For LLM jobs, the outputs of every run are compared with the full-speed reference (SHA-256 of all outputs). On pc-1 they were identical at every GPU setting, so a lower clock changes only the time and the energy of a job, not its result.
+For LLM jobs, the outputs of every run are compared with the full-speed reference (SHA-256 of all outputs). On both laptops they were identical at every GPU setting, so a lower clock changes only the time and the energy of a job, not its result.
  
 ## 5\. Estimation
  
 The scheduler needs a job's duration and energy at every GPU setting before the job runs.
  
 * **Job profile** (`test/shelly-plug-test/results/job_profile.csv`): the mean measured duration and energy of each measured job at each setting. The scheduling experiment uses it directly.
-* **Job profiler** (`src/job_profiler`): predicts duration from token counts. For each setting, reading the input (prefill) and writing the output (decode) take a time that is linear in their tokens, plus a fixed overhead per request. The output length, which is not known before a job runs, is estimated from the task. Energy is the mean measured power × the predicted time. It is validated on documents it was not trained on, and the errors are reported separately for known and estimated output lengths.
+* **Job profiler** (`src/job_profiler`): predicts duration from token counts. For each setting, reading the input (prefill) and writing the output (decode) of a request take a time that is linear in their tokens (slopes shared by all tasks, an intercept per task). Each request adds the task's mean measured overhead outside the server's own timings. The output length, which is not known before a job runs, is estimated from the task. Energy is the mean measured power × the predicted time. It is validated on documents it was not trained on, and the errors are reported separately for known and estimated output lengths.
 * **Quick benchmark** (`src/job_benchmark`): for a task that has not been measured, 20 random requests of the job are run before it. The job's own level (answer length, time per request) comes from this sample; how much slower each other GPU setting is comes from the profiler. It is validated by treating each measured task in turn as new.
  
 ## 6\. Scheduling Experiment
@@ -110,12 +110,12 @@ The strategies are compared on historical data in a simulation (`src/simulation`
 |Objective|cost (TL), carbon (kg CO₂) or cost + carbon price × carbon|
 |Energy counted|above idle (default: the computer is on anyway) or all wall energy|
  
-**What a strategy knows when the job arrives:** the day-ahead price is published at 14:00 for the next day, so the price is known up to the deadline. The actual carbon intensity is not known; a strategy uses either the latest observed day of `ci_licensed_only` (`naive`) or the published KGÜP plan (`planned`). Every decision is scored afterwards with the actual price and the actual `ci`, and the deadline is checked with the measured duration.
+**What a strategy knows when the job arrives:** the day-ahead price is published at 14:00 for the next day, so the price is known up to the deadline. The actual carbon intensity is not known. A strategy uses either the latest observed day of `ci_licensed_only` (`naive`) or the latest published KGÜP plan (`planned`). The next day's plan is assumed published by 23:00, so the night hours use today's plan ([Grid Data](Grid-Data#4-planned-carbon-intensity-ci_planned)). Every decision is scored afterwards with the actual price and the actual `ci`, and the deadline is checked with the measured duration.
  
 |Strategy|Start time|GPU setting|
 |-|-|-|
 |`immediate`|at arrival|full speed|
-|`night_rule`|02:00|full speed|
+|`night_rule`|02:00 (at arrival if that would miss the deadline)|full speed|
 |`time_only`|best start in the window|full speed|
 |`clock_only`|at arrival|best setting|
 |`joint`|best start and best setting together||
