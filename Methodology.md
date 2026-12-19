@@ -41,11 +41,11 @@ No dataset is augmented: the grid data is the signal the strategies are scored o
 |Wall meter|Shelly Plug M Gen3, once per second|same|
 |GPU telemetry|NVML, once per second|same|
  
-The GPU setting is a **clock lock** (`nvidia-smi -lgc`). A power limit in watts (`nvidia-smi -pl`) is not supported by these laptop GPUs, so the "power capping" of the project title is done with the clock. "Full speed" is the unlocked GPU, which manages its own clock. pc-2 uses only the clocks below its own full-speed clock (about 1450 MHz under load), because a higher lock gives the same result as full speed. The two laptops run different models, so they are not a GPU-only comparison. pc-1 is the main dataset; pc-2 repeats the method independently on a second computer (`test/llm-estimation-test/`).
+The GPU setting is a **clock lock** (`nvidia-smi -lgc`). A power limit in watts (`nvidia-smi -pl`) is not supported by these laptop GPUs, so the "power capping" of the project title is done with the clock. "Full speed" is the unlocked GPU, which manages its own clock: under load about 2200–2400 MHz on pc-1, but only about 1300–1500 MHz on pc-2, whose GPU is power-limited. pc-2 was therefore measured only up to 1500 MHz. The two laptops run different models, so they are not a GPU-only comparison. pc-1 is the main dataset; pc-2 repeats the method independently on a second computer (`test/llm-estimation-test/`).
  
 ### What is measured
  
-Every run logs once per second: the wall power of the computer, the GPU's power, clock, temperature and utilization, and a phase label; since December 2026 also the GPU's energy counter and the battery state. For LLM jobs, the token counts and server timings of every request are logged as well (numbers only, no texts). See [Measurement Data](Measurement-Data#4-files) for the files and columns.
+Every run logs once per second: the wall power of the computer, the GPU's power, clock, temperature and utilization, and a phase label; since December 2026 also the GPU's energy counter and the battery state. For LLM jobs, the token counts and server timings of every request are logged as well (numbers only, no texts). See [Measurement Data](Measurement-Data#3-files) for the files.
  
 ### How energy is computed
  
@@ -55,7 +55,7 @@ Every run logs once per second: the wall power of the computer, the GPU's power,
 |Above idle|wall energy − idle power × duration|the energy the job adds to a computer that is on anyway|
 |GPU energy|NVML power × time over the job|secondary; used for H7|
  
-The idle power is that of the computer with the GPU clock unlocked. It is estimated separately for every sweep from the idle phase before each run, because it changes from day to day (19–28 W before the runs of one sweep on pc-1). Details: [Measurement Data](Measurement-Data#5-how-energy-is-computed).
+The idle power is that of the computer with the GPU clock unlocked. It is estimated separately for every sweep from the idle phase before each run, because it changes from day to day (19–28 W before the runs of one sweep on pc-1). Details: [Measurement Data](Measurement-Data#4-how-energy-is-computed).
  
 ## 4\. Experiment Protocol
  
@@ -150,3 +150,4 @@ O6 (real hardware) is tested in the spring semester: selected schedules are run 
 * [Research Objectives and Hypotheses](Research-Objectives-and-Hypotheses)
 * [Dataset Description and Preprocessing](Dataset-Description-and-Preprocessing): [Grid Data](Grid-Data), [Task Data](Task-Data), [Measurement Data](Measurement-Data)
 * [Project Plan](Project-Plan)
+ 
