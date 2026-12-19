@@ -50,7 +50,7 @@ Above idle uses one idle power per sweep (GPU unlocked, from the `idle1` phases)
  
 ## 4\. Experiment Protocol
  
-The full protocol, with the reasons for each rule and a checklist for use during a sweep, is `test/shelly-plug-test/MEASUREMENT_PROTOCOL.md`. The task sweeps of both laptops follow it.
+The task sweeps of both laptops follow [`MEASUREMENT_PROTOCOL.md`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/test/shelly-plug-test/MEASUREMENT_PROTOCOL.md), which gives every rule with its reason and a checklist for use during a sweep.
  
 ### One run
  
@@ -62,31 +62,21 @@ Cool down until the GPU is below 50 °C → 30 s idle → the job → 30 s idle.
 2. **Warm-up run** (LLM jobs only): one run that is not used, so the GPU and the server are in a steady state.
 3. **Measured runs:** every GPU setting 3 times, in a shuffled order (seed 42), so that warm-up and room temperature do not pile up on one setting. The order is saved in a plan file; an interrupted sweep resumes from it.
  
-### Conditions
+### Conditions and excluded data
  
-On mains power with the battery not charging (since December 2026 a run in which it charged or discharged is repeated; [Measurement Data](Measurement-Data#8-assumptions-and-limitations)). Screen brightness fixed, screen-off and sleep disabled, browser and other programs closed, Windows updates and cloud sync paused. Nobody touches the computer during a sweep, and every disturbance is written into a notes file.
- 
-### When data are not used
- 
-|Case|Rule|
-|-|-|
-|Log gap longer than 5 s|the run is dropped and repeated|
-|Plug missed readings for more than 5 s in a row|the last value is held; the run is kept if its energy is within the spread of the other repeats, and reported|
-|Control run fails|no sweep until the cause is found|
-|Output differs from the full-speed reference|the run is not comparable and is investigated|
-|Known disturbance during a sweep (screen, program, power plan)|the whole sweep is repeated in one session; the old files are kept and the reason is written down|
+Sweeps run on mains power with the battery not charging, background activity disabled and nobody touching the computer; every disturbance is noted. Runs with log gaps over 5 s, a failed control run, outputs that differ from the reference or a known disturbance are repeated or investigated; the exact rules are in the protocol.
  
 ### Output check
  
-For LLM jobs, the outputs of every run are compared with the full-speed reference (SHA-256 of all outputs). On both laptops they were identical at every GPU setting, so a lower clock changes only the time and the energy of a job, not its result.
+For LLM jobs, the outputs (SHA-256) were identical to the full-speed reference at every GPU setting on both laptops, so a lower clock changes only the time and energy of a job, not its result.
  
 ## 5\. Estimation
  
 The scheduler needs a job's duration and energy at every GPU setting before the job runs.
  
 * **Job profile** (`test/shelly-plug-test/results/job_profile.csv`): the mean measured duration and energy of each measured job at each setting. The scheduling experiment uses it directly.
-* **Job profiler** (`src/job_profiler`): predicts duration from token counts. For each setting, reading the input (prefill) and writing the output (decode) of a request take a time that is linear in their tokens (slopes shared by all tasks, an intercept per task). Each request adds the task's mean measured overhead outside the server's own timings. The output length, which is not known before a job runs, is estimated from the task. Energy is the mean measured power × the predicted time. It is validated on documents it was not trained on, and the errors are reported separately for known and estimated output lengths.
-* **Quick benchmark** (`src/job_benchmark`): for a task that has not been measured, 20 random requests of the job are run before it. The job's own level (answer length, time per request) comes from this sample; how much slower each other GPU setting is comes from the profiler. It is validated by treating each measured task in turn as new.
+* **Job profiler** ([`src/job_profiler`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/src/job_profiler/README.md)): predicts duration at each setting from a request's input and output tokens with linear fits, and energy as mean measured power × predicted time. It is validated on documents it was not trained on, with the error (MAPE) reported separately for known and estimated output lengths.
+* **Quick benchmark** ([`src/job_benchmark`](https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Carbon-and-Price-Aware-GPU-Job-Scheduling-with-Power-Capping/blob/main/src/job_benchmark/README.md)): for an unmeasured task, 20 random requests of the job are run first, and the profiler carries the result to the other settings. It is validated by treating each measured task in turn as new (median absolute percentage error).
  
 ## 6\. Scheduling Experiment
  
@@ -120,7 +110,7 @@ All strategies see the same days, jobs and deadlines. Savings are reported again
 |-|-|-|
 |H1: a lower clock can save energy with only a small slowdown, for every task|Measurement data: wall energy and duration of each task at each clock, against full speed|for every task, at least one locked clock uses less wall energy than full speed with a slowdown of at most **[to be agreed]**|
 |H2: tasks that mostly write slow down less than tasks that mostly read|Measurement data: slowdown of each task at each locked clock; output share of each task's tokens|at every locked clock, the slowdown is smaller for a larger output share, beyond the run-to-run spread|
-|H3: duration can be predicted before the job runs|Job profiler on held-out documents; quick benchmark with each task treated as new|the prediction error with estimated output lengths is lower than that of a constant-duration estimate; errors are reported separately for known and estimated output lengths|
+|H3: duration can be predicted before the job runs|Job profiler on held-out documents; quick benchmark with each task treated as new|the prediction error (MAPE) with estimated output lengths is lower than that of a constant-duration estimate; errors are reported separately for known and estimated output lengths|
 |H4: choosing the start time and the GPU setting together saves more than choosing one|Scheduling experiment: `joint` against `time_only` and `clock_only`, with the same information|`joint` has a lower total objective than both, for every task and objective|
 |H5: information available in advance keeps most of the saving of perfect knowledge|Scheduling experiment: (`immediate` − strategy) ÷ (`immediate` − `oracle`) for `joint` with `naive` and with `planned` carbon information|the strategy keeps more than half of the oracle's saving|
 |H6: the lowest clock does not use the least energy|Measurement data: wall energy at each clock|for every task, the lowest clock (900 MHz) is not the one with the least wall energy|
